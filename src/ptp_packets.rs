@@ -200,11 +200,15 @@ impl<T: Read + Write, const MTU: usize> Transceiver<T, MTU> {
                 continue;
             }
 
-            let size = self
-                .inner
-                .read(self.rx_buf.free_mut_slice())
-                .await
-                .map_err(Error::Inner)?;
+            let size = match self.inner.read(self.rx_buf.free_mut_slice()).await {
+                Ok(size) => size,
+                Err(err) => {
+                    warn!("Unable to read into buffer, clearing received data");
+                    self.rx_buf.clear();
+
+                    return Err(Error::Inner(err));
+                }
+            };
 
             trace!("Got {:?}", &self.rx_buf.free_mut_slice()[0..size]);
 
